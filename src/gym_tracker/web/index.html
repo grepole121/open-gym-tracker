@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Open Gym Tracker</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="28" height="28">
+            <circle cx="14" cy="14" r="13" fill="#F5C518"></circle>
+            <circle cx="14" cy="14" r="8" fill="none" stroke="#141514" stroke-width="2.5"></circle>
+            <circle cx="14" cy="14" r="2.6" fill="#141514"></circle>
+          </svg>
+        </span>
+        <h1>Open Gym Tracker</h1>
+      </div>
+      <div class="status-strip">
+        <span id="hdr-net" class="pill warn" hidden>Reconnecting...</span>
+        <span class="status-muted hide-sm">100% local</span>
+        <span id="hdr-camera" class="status-muted">Camera: --</span>
+        <span id="hdr-pose" class="status-ok">Pose: --</span>
+        <button id="btn-audio" type="button" class="btn sm" aria-pressed="true">Sound: On</button>
+        <button id="btn-lock" type="button" class="btn sm" hidden>Lock</button>
+      </div>
+    </header>
+
+    <div id="config-banner" class="banner err" role="alert" hidden></div>
+
+    <main class="workbench">
+      <!-- LEFT 2/3: LIVE CAMERA / CLIP PLAYER + CALIBRATION -->
+      <div class="stack" style="--gap:18px;">
+        <section id="video-panel" class="panel" aria-label="Video and camera">
+          <div class="panel-head">
+            <div class="row">
+              <h2>Camera &amp; Clips</h2>
+              <div class="seg" role="group" aria-label="Video view">
+                <button id="tab-live" type="button" class="btn sm" aria-pressed="true">Live Camera</button>
+                <button id="tab-clip" type="button" class="btn sm" aria-pressed="false">Clip Player</button>
+              </div>
+            </div>
+            <div id="stage-top-actions" class="row">
+              <button id="btn-overlay-toggle" type="button" class="btn sm yellow" aria-pressed="true" hidden>Pose Overlay: On</button>
+              <button id="btn-draw-roi" type="button" class="btn sm" hidden>Draw Barbell Area</button>
+            </div>
+          </div>
+
+          <div id="stage" class="stage">
+            <img id="live-img" alt="Live camera feed with pose overlay" hidden>
+            <canvas id="live-freeze" class="stage-media" hidden></canvas>
+            <img id="clip-img" alt="Calibration clip frame" hidden>
+
+            <div id="stage-empty" class="stage-empty">
+              <strong id="stage-empty-title">Connecting camera...</strong>
+              <span id="stage-empty-desc">Step into view to count reps live, or switch to Clip Player to inspect saved videos.</span>
+            </div>
+
+            <div id="stage-hud" class="stage-hud" hidden>
+              <span id="hud-source" class="stage-tag">--</span>
+              <span id="hud-mode" class="stage-tag">--</span>
+            </div>
+
+            <div id="roi-saved" class="roi-saved"><span id="roi-saved-tag" class="roi-saved-tag">Barbell Area</span></div>
+
+            <div id="roi-draw-layer" class="roi-draw-layer" hidden>
+              <div class="roi-draw-bar">
+                <span id="draw-banner-text">Drag a box around where the barbell moves.</span>
+                <button id="btn-cancel-draw" type="button" class="btn sm">Cancel (Esc)</button>
+              </div>
+              <div id="roi-drag" class="roi-drag"></div>
+            </div>
+          </div>
+
+          <!-- Live Camera Controls -->
+          <div id="live-controls" class="controls">
+            <div class="row between wrap">
+              <div class="row wrap">
+                <label class="inline-field" id="free-ex-wrap">
+                  <span class="status-muted">Exercise</span>
+                  <select id="live-exercise" class="field-input compact"></select>
+                </label>
+                <button id="btn-live-pause" type="button" class="btn sm">Pause</button>
+              </div>
+              <div class="row wrap">
+                <span id="live-rec-status" class="status-muted">Idle</span>
+                <button id="btn-rec-start" type="button" class="btn sm">Record Clip</button>
+                <button id="btn-rec-stop" type="button" class="btn sm danger" disabled>Stop &amp; Save</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Clip Player Controls -->
+          <div id="clip-controls" class="controls" hidden>
+            <div class="transport">
+              <button id="btn-play" type="button" class="btn yellow play-btn" aria-label="Play" disabled>
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                  <path id="play-icon-path" d="M6 3L21 12L6 21Z" fill="currentColor"></path>
+                </svg>
+              </button>
+              <div class="wave-wrap">
+                <div class="wave-box">
+                  <svg id="wave-svg" viewBox="0 0 1000 56" preserveAspectRatio="none" aria-hidden="true">
+                    <defs>
+                      <clipPath id="played-clip"><rect id="played-rect" x="0" y="0" width="0" height="56"></rect></clipPath>
+                    </defs>
+                    <path id="wave-bg" d="M0 44H1000V56H0Z" fill="#353A37"></path>
+                    <path id="wave-fg" d="M0 44H1000V56H0Z" fill="#F5C518" clip-path="url(#played-clip)"></path>
+                  </svg>
+                  <div id="playhead" class="playhead"></div>
+                  <input id="scrub-range" type="range" aria-label="Scrub clip timeline" min="0" max="1000" step="1" value="0" disabled>
+                </div>
+                <div id="rep-marks" class="rep-marks" aria-label="Jump to detected rep"></div>
+              </div>
+              <div class="time-readout">
+                <div id="time-cur">0:00</div>
+                <span id="time-dur">0:00</span>
+              </div>
+            </div>
+
+            <div class="row between wrap">
+              <span id="clip-caption" class="status-muted">Select or upload a clip below to inspect rep tracking.</span>
+              <div class="row wrap">
+                <button id="btn-step-back" type="button" class="btn sm" hidden>-1s</button>
+                <button id="btn-step-fwd" type="button" class="btn sm" hidden>+1s</button>
+                <button id="btn-speed" type="button" class="btn sm" hidden>1x</button>
+                <button id="btn-fullscreen" type="button" class="btn sm" hidden>Fullscreen</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Inline Calibration Result (right under the player when inspecting a clip) -->
+          <div id="cal-report" class="cal-result" hidden>
+            <div class="row between wrap">
+              <div class="row wrap">
+                <span id="rep-pill" class="pill info">Tested</span>
+                <strong id="rep-counted">-- counted</strong>
+                <span id="rep-truth" class="status-muted"></span>
+              </div>
+              <div class="row wrap">
+                <button id="btn-set-truth" type="button" class="btn sm">Set True Reps</button>
+                <button id="btn-retest-clip" type="button" class="btn sm">Re-run</button>
+                <button id="btn-apply-zone" type="button" class="btn sm" hidden>Save Lift Zone</button>
+              </div>
+            </div>
+            <div id="rep-details" class="mono-note"></div>
+            <div id="rep-gates" class="status-muted"></div>
+            <div class="cmd-row">
+              <code id="rep-cmd" class="cmd"></code>
+              <button id="btn-copy-cmd" type="button" class="btn sm">Copy</button>
+            </div>
+          </div>
+
+          <!-- Optional Barbell Tracking Settings (barbell exercises only) -->
+          <details id="bar-drawer" class="drawer">
+            <summary>
+              <span>Optional: Barbell Tracking Settings</span>
+              <span id="bar-badge" class="pill">Pose only</span>
+            </summary>
+            <div class="drawer-body stack" style="--gap:12px;">
+              <p class="status-muted">Pure pose tracking works out of the box. Enable barbell ridge tracking (~1 ms/frame) on any barbell lift if plates or camera angle hide your arms.</p>
+              <div class="row wrap">
+                <label class="field" style="flex:1;min-inline-size:180px;">
+                  <span>Barbell exercise</span>
+                  <select id="roi-exercise" class="field-input"></select>
+                </label>
+                <label class="field" style="flex:1;min-inline-size:180px;">
+                  <span>Tracking mode</span>
+                  <select id="bar-mode-select" class="field-input">
+                    <option value="pose">Pose only (default)</option>
+                    <option value="racked">Barbell in rack (squat / bench)</option>
+                    <option value="free">Barbell free (OHP / row / RDL / curl)</option>
+                  </select>
+                </label>
+                <label id="bar-pol-wrap" class="field" style="flex:1;min-inline-size:160px;" hidden>
+                  <span>Bar color</span>
+                  <select id="bar-polarity-select" class="field-input">
+                    <option value="auto">Auto-detect</option>
+                    <option value="bright">Chrome / bright bar</option>
+                    <option value="dark">Black / dark bar</option>
+                  </select>
+                </label>
+              </div>
+              <div id="bar-roi-row" class="row between wrap" hidden>
+                <span id="roi-coords" class="mono-note">Area: not set — click Draw Barbell Area above</span>
+                <div class="row">
+                  <button id="btn-draw-panel" type="button" class="btn sm yellow">Draw Barbell Area</button>
+                  <button id="btn-clear-roi" type="button" class="btn sm">Clear Area</button>
+                </div>
+              </div>
+            </div>
+          </details>
+        </section>
+
+        <!-- Saved Clips & Upload -->
+        <section id="clips-panel" class="panel" aria-label="Calibration clips">
+          <div class="panel-head">
+            <h2>Saved Clips &amp; Upload</h2>
+            <span id="cal-job-status" class="status-muted">Ready</span>
+          </div>
+          <div class="panel-body stack" style="--gap:14px;">
+            <form id="import-form" class="import-grid" novalidate>
+              <label class="field">
+                <span>Exercise</span>
+                <select id="cal-exercise" class="field-input"></select>
+              </label>
+              <label class="field">
+                <span>True reps (optional)</span>
+                <input id="cal-expected" type="text" class="field-input" placeholder="e.g. 8 or 8,8">
+              </label>
+              <label class="field">
+                <span>Extra rotation</span>
+                <select id="cal-rotate" class="field-input">
+                  <option value="0">Auto (0°)</option>
+                  <option value="90">90° CW</option>
+                  <option value="180">180°</option>
+                  <option value="270">270° CW</option>
+                </select>
+              </label>
+              <label class="field import-file">
+                <span>Video file (.mp4 / .mov / .webm)</span>
+                <input id="cal-file" type="file" accept="video/*" class="field-input">
+              </label>
+              <button id="btn-import" type="submit" class="btn yellow">Upload &amp; Analyze</button>
+            </form>
+            <div id="clip-list" class="clip-list"></div>
+          </div>
+        </section>
+
+        <!-- Recent Workouts -->
+        <details id="history-panel" class="panel drawer-panel">
+          <summary>Recent Workouts</summary>
+          <div id="history-list" class="panel-body stack" style="--gap:10px;"></div>
+        </details>
+      </div>
+
+      <!-- RIGHT 1/3: LIVE SCOREBOARD / FREE COUNT + SESSION BUILDER -->
+      <aside class="stack" style="--gap:18px;">
+        <section id="scoreboard" class="scoreboard" aria-label="Live rep counter">
+          <!-- Free-Count Mode (active whenever no workout session is running) -->
+          <div id="score-free" class="score-inner">
+            <div class="row between">
+              <span class="score-kicker">Live Rep Counter</span>
+              <span id="free-badge" class="pill ink">Free Count</span>
+            </div>
+            <div id="free-ex-name" class="score-ex">Bodyweight Squat</div>
+            <div class="score-readout">
+              <span id="free-big" class="score-big">0</span>
+              <span id="free-side" class="score-side">live reps</span>
+            </div>
+            <div id="free-hint" class="score-hint">Step into camera view and lift — reps count automatically.</div>
+            <div id="free-last" class="score-last" hidden></div>
+          </div>
+
+          <!-- Active Workout Session Mode -->
+          <div id="score-active" class="score-inner" hidden>
+            <div class="row between">
+              <span id="score-kicker" class="score-kicker">Active Set</span>
+              <span id="score-set-pos" class="score-kicker">Set 1 of 1</span>
+            </div>
+            <div id="score-ex-name" class="score-ex">--</div>
+            <div class="score-readout">
+              <span id="score-big" class="score-big">0</span>
+              <span id="score-side" class="score-side">of 8 reps</span>
+            </div>
+            <div id="score-tally" class="tally-bar" aria-hidden="true"></div>
+            <div id="score-ledger" class="ledger"></div>
+
+            <form id="log-form" class="stack" style="--gap:10px;" novalidate>
+              <div class="score-inputs">
+                <label class="field ink-field">
+                  <span>Reps</span>
+                  <input id="log-reps" type="number" min="0" max="500" class="field-input">
+                </label>
+                <label class="field ink-field">
+                  <span id="log-wt-lbl">Weight (kg)</span>
+                  <input id="log-weight" type="number" step="any" min="0" max="2000" class="field-input">
+                </label>
+              </div>
+              <div class="score-actions">
+                <button id="btn-log" type="submit" class="btn ink" style="flex:2;">Log Set</button>
+                <button id="btn-end-rest" type="button" class="btn on-yellow" hidden>End Rest</button>
+                <button id="btn-skip" type="button" class="btn on-yellow">Skip</button>
+                <button id="btn-add-set" type="button" class="btn on-yellow">+ Set</button>
+                <button id="btn-finish" type="button" class="btn danger-yellow">Finish</button>
+              </div>
+            </form>
+            <div id="score-event" class="score-hint" aria-live="polite"></div>
+          </div>
+
+          <!-- Olympic Barbell Plate Loader (barbell exercises only) -->
+          <div id="plate-band" class="plate-band" hidden>
+            <div class="bar-visual" aria-hidden="true">
+              <div class="bar-sleeve"></div>
+              <div class="bar-collar"></div>
+              <div id="bar-plates" class="bar-plates"></div>
+              <div class="bar-shaft"></div>
+            </div>
+            <div class="row between">
+              <strong id="plate-load-text">Empty bar</strong>
+              <span id="plate-bar-text" class="status-muted">20 kg bar</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Build Session -->
+        <section id="builder-panel" class="panel" aria-label="Build workout session">
+          <div class="panel-head">
+            <h2>Build Session</h2>
+            <span class="status-muted">Custom sets &amp; reps</span>
+          </div>
+          <div class="panel-body stack" style="--gap:12px;">
+            <div id="routine-bar" class="row wrap" hidden></div>
+            <label class="field">
+              <span>Session name</span>
+              <input id="build-name" type="text" class="field-input" placeholder="e.g. Full Body or Upper A" maxlength="120">
+            </label>
+            <div id="builder-rows" class="stack" style="--gap:8px;"></div>
+            <div class="row between wrap">
+              <button id="btn-add-row" type="button" class="btn sm">+ Add Exercise</button>
+              <button id="btn-start-workout" type="button" class="btn yellow">Start Workout</button>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Native Modal Dialogs (no redundant role/aria-modal; validated on submit before closing) -->
+  <dialog id="edit-dialog" aria-labelledby="edit-title">
+    <form id="edit-form" class="dialog-card stack" style="--gap:14px;" novalidate>
+      <div class="row between">
+        <h3 id="edit-title">Edit Set</h3>
+        <button type="button" class="btn sm" data-close-dialog="edit-dialog">Close</button>
+      </div>
+      <div class="grid-2">
+        <label class="field">
+          <span id="edit-reps-lbl">Reps</span>
+          <input id="edit-reps" type="number" min="0" max="500" class="field-input">
+        </label>
+        <label class="field">
+          <span id="edit-wt-lbl">Weight (kg)</span>
+          <input id="edit-weight" type="number" step="any" min="0" max="2000" class="field-input" placeholder="Bodyweight">
+        </label>
+      </div>
+      <label class="field">
+        <span>Notes</span>
+        <input id="edit-notes" type="text" maxlength="500" class="field-input" placeholder="Optional note">
+      </label>
+      <div id="edit-error" class="form-err" role="alert" hidden></div>
+      <div class="row end">
+        <button type="button" class="btn" data-close-dialog="edit-dialog">Cancel</button>
+        <button id="btn-edit-save" type="submit" class="btn yellow">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="truth-dialog" aria-labelledby="truth-title">
+    <form id="truth-form" class="dialog-card stack" style="--gap:14px;" novalidate>
+      <div class="row between">
+        <h3 id="truth-title">True Rep Count</h3>
+        <button type="button" class="btn sm" data-close-dialog="truth-dialog">Skip</button>
+      </div>
+      <p id="truth-desc" class="status-muted">Enter the actual reps you performed so calibration can verify accuracy (e.g. 8 or 8,8).</p>
+      <label class="field">
+        <span>Expected reps</span>
+        <input id="truth-reps" type="text" class="field-input" placeholder="e.g. 4 or 8,8" autocomplete="off">
+      </label>
+      <div id="truth-error" class="form-err" role="alert" hidden></div>
+      <div class="row end">
+        <button type="button" class="btn" data-close-dialog="truth-dialog">Cancel</button>
+        <button id="btn-truth-save" type="submit" class="btn yellow">Save &amp; Verify</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="auth-dialog" aria-labelledby="auth-title">
+    <form id="auth-form" class="dialog-card stack" style="--gap:14px;" novalidate>
+      <h3 id="auth-title">Unlock Open Gym Tracker</h3>
+      <p class="status-muted">Enter the access token configured in <code>GYM_TRACKER_TOKEN</code>.</p>
+      <label class="field">
+        <span>Access token</span>
+        <input id="auth-token-input" type="password" class="field-input" autocomplete="current-password" required>
+      </label>
+      <div id="auth-error" class="form-err" role="alert" hidden></div>
+      <div class="row end">
+        <button id="btn-auth-submit" type="submit" class="btn yellow">Unlock</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast-region" class="toast-region" aria-live="polite"></div>
+  <script src="./app.js" defer></script>
+</body>
+</html>

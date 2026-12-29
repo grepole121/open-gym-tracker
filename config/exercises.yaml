@@ -1,0 +1,183 @@
+# Base generic exercise list and tunable detection parameters.
+#
+# UI edits (like dragging a bar_roi box) save to gitignored config/local.yaml so this file
+# stays clean and commented. Calibrate thresholds using `gym-tracker calibrate` (see AGENTS.md).
+#
+# Signal options (y increases downward; aspect-ratio normalized):
+#   shoulder_y              -> vertical shoulder height (squats)
+#   wrist_rel_y             -> wrist_y - shoulder_y (bench, press, row, curl)
+#   shoulder_minus_wrist_y  -> shoulder_y - wrist_y (chin-up, pull-up, push-up)
+#   shoulder_minus_hip_y    -> shoulder_y - hip_y (hinge / RDL / deadlift)
+#
+# Optional barbell ridge tracking (works on ANY barbell exercise):
+#   bar_roi: [x0, y0, x1, y1]  -> normalized ROI (0..1) around bar path; null = pose only
+#   bar_mode: "racked" | "free"
+#   bar_polarity: "auto" | "bright" | "dark"
+#   bar_racked_s: seconds still at rest profile before closing a set (raise for floor-reset deadlifts)
+
+exercises:
+  bodyweight_squat:
+    label: "Bodyweight Squat"
+    category: "bodyweight"
+    signal: "shoulder_y"
+    working_direction: 1
+    pose_dip_max_s: 1.5
+    posture:
+      mode: "gates"
+      min_trunk: 0.45
+    lift_zone_x: null
+    default_rest_s: 60
+
+  push_up:
+    label: "Push-Up"
+    category: "bodyweight"
+    signal: "shoulder_minus_wrist_y"
+    working_direction: 1
+    pose_dip_max_s: 0.25
+    posture:
+      mode: "gates"
+      max_trunk: 0.80
+      min_wrist_rel: -0.10
+    lift_zone_x: null
+    default_rest_s: 60
+
+  barbell_squat:
+    label: "Barbell Squat"
+    category: "barbell"
+    signal: "shoulder_y"
+    working_direction: 1
+    pose_dip_max_s: 1.5
+    posture:
+      mode: "gates"
+      min_trunk: 0.45
+      # Tip: in a dedicated squat rack, you can add max_wrist_rel: 0.65 in config/local.yaml
+      # if you want to require hands up at shoulder/bar height and ignore hands-down crouching.
+    bar_roi: null
+    bar_mode: "racked"
+    lift_zone_x: null
+    default_rest_s: 120
+
+  front_squat:
+    label: "Front Squat"
+    category: "barbell"
+    signal: "shoulder_y"
+    working_direction: 1
+    pose_dip_max_s: 1.5
+    posture:
+      mode: "gates"
+      min_trunk: 0.45
+    bar_roi: null
+    bar_mode: "racked"
+    lift_zone_x: null
+    default_rest_s: 120
+
+  bench_press:
+    label: "Bench Press"
+    category: "barbell"
+    signal: "wrist_rel_y"
+    working_direction: 1
+    posture:
+      mode: "lying"
+      max_torso_span_ratio: 1.15
+      max_torso_vertical_fraction: 0.55
+      max_wrist_rel: 0.45
+      collapsed_span_fraction: 0.50
+      collapsed_skip_max_s: 0.25
+    bar_roi: null
+    bar_mode: "racked"
+    lift_zone_x: null
+    default_rest_s: 120
+
+  overhead_press:
+    label: "Overhead Press"
+    category: "barbell"
+    signal: "wrist_rel_y"
+    working_direction: -1
+    count_at_lockout: true
+    lockout_fraction: 0.72
+    lockout_wrist_rise: 0.55
+    pose_dip_max_s: 0.15
+    posture:
+      mode: "gates"
+      min_trunk: 0.25
+      max_wrist_rel: 0.65
+    bar_roi: null
+    bar_mode: "free"
+    lift_zone_x: null
+    default_rest_s: 90
+
+  romanian_deadlift:
+    label: "Romanian Deadlift"
+    category: "barbell"
+    signal: "shoulder_minus_hip_y"
+    working_direction: 1
+    partial_departure: "torso"
+    posture:
+      mode: "gates"
+      min_wrist_rel: 0.15
+    bar_roi: null
+    bar_mode: "free"
+    lift_zone_x: null
+    default_rest_s: 120
+
+  barbell_row:
+    label: "Barbell Row"
+    category: "barbell"
+    signal: "wrist_rel_y"
+    working_direction: -1
+    window_counter: "row_cycle"
+    posture:
+      mode: "bent_over"
+      min_wrist_rel: -0.20
+      max_torso_width_ratio: 1.80
+      max_torso_vertical_fraction: 0.78
+      min_knee_angle: 110.0
+      knee_dip_max_s: 0.25
+    bar_roi: null
+    bar_mode: "free"
+    lift_zone_x: null
+    default_rest_s: 90
+
+  barbell_curl:
+    label: "Barbell Curl"
+    category: "barbell"
+    signal: "wrist_rel_y"
+    working_direction: -1
+    window_counter: "elbow_curl"
+    pose_dip_max_s: 0.25
+    posture:
+      mode: "gates"
+      min_trunk: 0.70
+      min_wrist_rel: -0.30
+    bar_roi: null
+    bar_mode: "free"
+    lift_zone_x: null
+    default_rest_s: 90
+
+  chin_up:
+    label: "Chin-Up"
+    category: "bodyweight"
+    signal: "shoulder_minus_wrist_y"
+    working_direction: -1
+    pose_dip_max_s: 0.15
+    posture:
+      mode: "gates"
+      min_trunk: 0.10
+      max_lower_wrist_rel: 0.40
+      max_wrist_asym: 0.60
+    lift_zone_x: null
+    default_rest_s: 90
+
+  pull_up:
+    label: "Pull-Up"
+    category: "bodyweight"
+    signal: "shoulder_minus_wrist_y"
+    working_direction: -1
+    pose_dip_max_s: 0.15
+    posture:
+      mode: "gates"
+      min_trunk: 0.10
+      max_lower_wrist_rel: 0.40
+      max_wrist_asym: 0.60
+    lift_zone_x: null
+    default_rest_s: 90

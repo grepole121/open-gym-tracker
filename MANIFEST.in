@@ -1,0 +1,6 @@
+include LICENSE README.md AGENTS.md
+include config/gym.yaml config/exercises.yaml
+include calibration/README.md
+recursive-include docs *.png
+recursive-include .agents *.md
+recursive-include tests *.py

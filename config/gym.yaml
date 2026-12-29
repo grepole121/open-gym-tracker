@@ -1,0 +1,61 @@
+# Hardware, camera, pose model, and storage configuration.
+# Personal overrides (camera, pose, exercises, optional routines) belong in gitignored config/local.yaml.
+
+server:
+  # Default to loopback for safety. Non-loopback binds (--host 0.0.0.0) require authentication
+  # via GYM_TRACKER_TOKEN (recommended, or gitignored config/local.yaml) unless --allow-unauthenticated
+  # is passed. Put an HTTPS reverse proxy (Caddy/Nginx) in front for LAN/WAN access.
+  host: "127.0.0.1"
+  port: 8080
+  # Leave null here so secrets are never committed; set env GYM_TRACKER_TOKEN instead.
+  auth_token: null
+  # Extra Host headers accepted alongside loopback and RFC-1918 LAN IPs (e.g. ["gym.local"]).
+  allowed_hosts: []
+
+storage:
+  db_path: "data/gym.sqlite3"
+  calibration_dir: "calibration"
+  models_dir: "models"
+
+camera:
+  # Accepted values (can also be overridden via GYM_TRACKER_CAMERA or gitignored config/local.yaml):
+  #   - integer webcam index (0, 1, ...)
+  #   - RTSP / HTTP stream URL ("rtsp://user:pass@host/stream") — credentials are redacted in API/logs
+  #   - path to a local MP4 video file
+  #   - "none" to run UI/calibration without a live camera
+  source: 0
+  width: 1280
+  height: 720
+  fps: 30
+  rotate: 0             # 0, 90, 180, or 270 degrees clockwise
+  pose_hz: 10.0         # Pose inference target rate (bar ridge tracking runs at full camera FPS)
+
+units:
+  weight: "kg"          # "kg" or "lb"
+  weight_step: 2.5      # Increment for UI weight inputs
+
+# Pluggable pose stack. Swap backends/presets for weak or strong hardware:
+#   backend: "rtmpose"   -> Apache-2.0 YOLOX + RTMPose (ONNX Runtime / OpenVINO / OpenCV DNN)
+#                           presets: "lightweight" (weak CPU), "balanced" (Pi 5 / laptop), "performance" (desktop)
+#   backend: "mediapipe" -> Apache-2.0 MediaPipe Pose Landmarker (presets: "lite", "full", "heavy")
+#   backend: "onnx_pose" -> Bring any single-stage COCO-17 ONNX model (YOLO-pose or RTMO)
+#   backend: "mock"      -> Zero-ML synthetic pose for UI testing without a model
+#   backend: "your_pkg.mod:YourClass" -> Any custom PoseEstimator subclass
+pose:
+  backend: "rtmpose"
+  preset: "balanced"
+  runtime: "onnxruntime"      # "onnxruntime" | "openvino" | "opencv"
+  cpu_threads: 4
+  confidence: 0.35
+  min_joint_score: null       # null = backend default (0.35 rtmpose/onnx_pose, 0.50 mediapipe)
+  redetect_frames: 15
+  detector_onnx: null         # custom RTMPose detector ONNX (optional: det_size: [w, h])
+  pose_onnx: null             # custom pose ONNX (RTMPose pose_size: [w, h]; onnx_pose layout: "yolo" | "rtmo")
+  openvino_precision: "fp16"  # "fp16" | "fp32"
+  auto_download: true
+  # Optional onnx_pose overrides (auto-configured when layout: "yolo" or "rtmo"):
+  # layout: "yolo"            # "yolo" (RGB, 0..1, center pad) | "rtmo" (BGR, 0..255, top-left pad)
+  # input_size: [640, 640]
+  # rgb: true
+  # normalize_01: true
+  # center_pad: true

@@ -1,0 +1,60 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "open-gym-tracker"
+version = "0.1.0"
+description = "Minimal, extensible, camera-based home-gym rep tracker designed to be customized and calibrated with coding agents."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11,<3.15"
+dependencies = [
+    "fastapi>=0.115",
+    "numpy>=1.24",
+    "onnxruntime>=1.19",
+    "opencv-python-headless>=4.10",
+    "pydantic>=2.7,<3",
+    "PyYAML>=6.0",
+    "uvicorn>=0.30",
+]
+
+[project.optional-dependencies]
+# Kept as a no-op extra so existing `pip install -e ".[onnx]"` commands continue working seamlessly.
+onnx = []
+openvino = [
+    "openvino>=2025.0",
+]
+mediapipe = [
+    "mediapipe>=0.10.20",
+]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.6",
+]
+
+[project.scripts]
+gym-tracker = "gym_tracker.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/grepole121/open-gym-tracker"
+Repository = "https://github.com/grepole121/open-gym-tracker"
+Issues = "https://github.com/grepole121/open-gym-tracker/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"gym_tracker" = ["web/*", "defaults/*.yaml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
